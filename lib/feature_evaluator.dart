@@ -1,5 +1,5 @@
 import 'evaluation_result.dart';
-import 'feature_requirement_final.dart';
+import 'feature_requirement.dart';
 
 /// Generic feature evaluator with full context type safety.
 /// T = feature type, C = context type

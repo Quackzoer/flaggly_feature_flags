@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'feature_evaluator_final.dart';
-import 'feature_requirement_final.dart';
+import 'feature_evaluator.dart';
+import 'feature_requirement.dart';
 
 /// Type-safe feature widget. Shows/hides child based on features.
 /// T = feature type, C = context type

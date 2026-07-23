@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 
 import 'evaluation_result.dart';
-import 'feature_evaluator_final.dart';
-import 'feature_requirement_final.dart';
-import 'feature_widget_v4.dart';
+import 'feature_evaluator.dart';
+import 'feature_requirement.dart';
+import 'feature_widget.dart';
 
 /// Pre-typed kit for a specific feature type T and context type C.
 /// Eliminates boilerplate when defining your feature flags.
