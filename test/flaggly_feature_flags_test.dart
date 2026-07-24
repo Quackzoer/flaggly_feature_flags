@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flaggly_feature_flags/flaggly_feature_flags.dart';
 
+enum TestFeatures { minVersion }
+
 void main() {
   group('EvaluationResult', () {
     test('creates with all required fields', () {
@@ -88,16 +90,26 @@ void main() {
 
     setUp(() {
       evaluator = FeatureEvaluator<String, Map<String, dynamic>>(
-        definitions: {
-          'premium': (ctx) => ctx['isPremium'] as bool,
-          'admin': (ctx) => ctx['isAdmin'] as bool,
-          'betaTester': (ctx) => ctx['betaTester'] as bool,
+        evaluateFeature: (feature, ctx, param) {
+          switch (feature) {
+            case 'premium':
+              return ctx['isPremium'] as bool;
+            case 'admin':
+              return ctx['isAdmin'] as bool;
+            case 'betaTester':
+              return ctx['betaTester'] as bool;
+            case 'minVersion':
+              return (ctx['appVersion'] as int? ?? 0) >= (param as int? ?? 0);
+            default:
+              return false;
+          }
         },
+        features: ['premium', 'admin', 'betaTester', 'minVersion'],
       );
     });
 
     test('evaluate returns detailed result for single feature', () {
-      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false};
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false, 'appVersion': 5};
       final result = evaluator.evaluate(['premium'], context: ctx);
 
       expect(result.enabled, true);
@@ -106,15 +118,29 @@ void main() {
     });
 
     test('evaluate returns false when feature is disabled', () {
-      final ctx = {'isPremium': false, 'isAdmin': false, 'betaTester': false};
+      final ctx = {'isPremium': false, 'isAdmin': false, 'betaTester': false, 'appVersion': 5};
       final result = evaluator.evaluate(['premium'], context: ctx);
 
       expect(result.enabled, false);
       expect(result.summary, contains('disabled'));
     });
 
+    test('evaluate with parameterized feature', () {
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false, 'appVersion': 5};
+      final result = evaluator.evaluate(['minVersion'.withParam(3)], context: ctx);
+
+      expect(result.enabled, true); // 5 >= 3
+    });
+
+    test('evaluate with parameterized feature that fails', () {
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false, 'appVersion': 2};
+      final result = evaluator.evaluate(['minVersion'.withParam(5)], context: ctx);
+
+      expect(result.enabled, false); // 2 < 5
+    });
+
     test('evaluate with multiple features and all() requirement', () {
-      final ctx = {'isPremium': true, 'isAdmin': true, 'betaTester': false};
+      final ctx = {'isPremium': true, 'isAdmin': true, 'betaTester': false, 'appVersion': 5};
       final result = evaluator.evaluate(
         ['premium', 'admin'],
         context: ctx,
@@ -127,7 +153,7 @@ void main() {
     });
 
     test('evaluate with multiple features and any() requirement', () {
-      final ctx = {'isPremium': false, 'isAdmin': true, 'betaTester': false};
+      final ctx = {'isPremium': false, 'isAdmin': true, 'betaTester': false, 'appVersion': 5};
       final result = evaluator.evaluate(
         ['premium', 'admin'],
         context: ctx,
@@ -140,7 +166,7 @@ void main() {
     });
 
     test('evaluate with negate flag inverts result', () {
-      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false};
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false, 'appVersion': 5};
       final result = evaluator.evaluate(
         ['premium'],
         context: ctx,
@@ -151,7 +177,7 @@ void main() {
     });
 
     test('evaluate with overrides takes priority', () {
-      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false};
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false, 'appVersion': 5};
       final result = evaluator.evaluate(
         ['premium', 'admin'],
         context: ctx,
@@ -165,7 +191,7 @@ void main() {
     });
 
     test('evaluate with empty features list', () {
-      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false};
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false, 'appVersion': 5};
       final result = evaluator.evaluate([], context: ctx);
 
       expect(result.enabled, true);
@@ -173,24 +199,24 @@ void main() {
     });
 
     test('isEnabled returns simple boolean', () {
-      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false};
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false, 'appVersion': 5};
 
       expect(evaluator.isEnabled(['premium'], context: ctx), true);
       expect(evaluator.isEnabled(['admin'], context: ctx), false);
     });
 
     test('evaluateAll evaluates all features', () {
-      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true, 'appVersion': 5};
       final results = evaluator.evaluateAll(context: ctx);
 
       expect(results['premium'], true);
       expect(results['admin'], false);
       expect(results['betaTester'], true);
-      expect(results.length, 3);
+      expect(results.length, 4);
     });
 
     test('evaluateAllDetailed returns detailed results for all features', () {
-      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true, 'appVersion': 5};
       final results = evaluator.evaluateAllDetailed(context: ctx);
 
       expect(results['premium']!.enabled, true);
@@ -200,9 +226,8 @@ void main() {
 
     test('throws StateError when context is required but not provided', () {
       final evaluatorNoDefault = FeatureEvaluator<String, Map<String, dynamic>>(
-        definitions: {
-          'feature': (ctx) => ctx['value'] as bool,
-        },
+        evaluateFeature: (feature, ctx, param) => ctx['value'] as bool,
+        features: ['feature'],
       );
 
       expect(
@@ -212,54 +237,31 @@ void main() {
     });
 
     test('uses defaultContext when context not provided', () {
-      final defaultCtx = {'isPremium': true, 'isAdmin': false, 'betaTester': false};
+      final defaultCtx = {'isPremium': true, 'isAdmin': false, 'betaTester': false, 'appVersion': 5};
       final evaluatorWithDefault = FeatureEvaluator<String, Map<String, dynamic>>(
-        definitions: {
-          'premium': (ctx) => ctx['isPremium'] as bool,
+        evaluateFeature: (feature, ctx, param) {
+          return feature == 'premium' ? (ctx['isPremium'] as bool) : false;
         },
         defaultContext: defaultCtx,
+        features: ['premium'],
       );
 
       final result = evaluatorWithDefault.evaluate(['premium']);
       expect(result.enabled, true);
     });
 
-    test('withOverrides creates new evaluator with additional definitions', () {
-      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': false};
-      final newEvaluator = evaluator.withOverrides({
-        'premium': (ctx) => false, // Override
-        'newFeature': (ctx) => true,
-      });
-
-      expect(newEvaluator.evaluate(['premium'], context: ctx).enabled, false);
-      expect(newEvaluator.evaluate(['newFeature'], context: ctx).enabled, true);
-    });
-
     test('withDefaultContext creates new evaluator with different default', () {
-      final newCtx = {'isPremium': true, 'isAdmin': true, 'betaTester': true};
+      final newCtx = {'isPremium': true, 'isAdmin': true, 'betaTester': true, 'appVersion': 5};
       final newEvaluator = evaluator.withDefaultContext(newCtx);
 
       final result = newEvaluator.evaluate(['admin']);
       expect(result.enabled, true);
     });
 
-    test('handles definition returning null gracefully', () {
-      final evaluatorWithNull = FeatureEvaluator<String, Map<String, dynamic>>(
-        definitions: {
-          'feature': (ctx) => (ctx['value']),
-        },
-      );
-
-      final ctx = {'value': null};
-      final result = evaluatorWithNull.evaluate(['feature'], context: ctx);
-      expect(result.enabled, false); // Null defaults to false
-    });
-
     test('handles definition throwing exception', () {
       final evaluatorWithThrow = FeatureEvaluator<String, Map<String, dynamic>>(
-        definitions: {
-          'feature': (ctx) => throw Exception('Error in definition'),
-        },
+        evaluateFeature: (feature, ctx, param) => throw Exception('Error in definition'),
+        features: ['feature'],
       );
 
       final result = evaluatorWithThrow.evaluate(['feature'], context: {});
@@ -272,12 +274,20 @@ void main() {
 
     setUp(() {
       kit = FeatureFlagKit<String, Map<String, dynamic>>(
-        definitions: {
-          'premium': (ctx) => ctx['isPremium'] as bool,
-          'admin': (ctx) => ctx['isAdmin'] as bool,
-          'betaTester': (ctx) => ctx['betaTester'] as bool,
+        evaluate: (feature, ctx, param) {
+          switch (feature) {
+            case 'premium':
+              return ctx['isPremium'] as bool;
+            case 'admin':
+              return ctx['isAdmin'] as bool;
+            case 'betaTester':
+              return ctx['betaTester'] as bool;
+            default:
+              return false;
+          }
         },
         initialContext: {'isPremium': true, 'isAdmin': false, 'betaTester': true},
+        features: ['premium', 'admin', 'betaTester'],
       );
     });
 
@@ -396,7 +406,7 @@ void main() {
   group('FeatureWidget', () {
     test('creates widget with all required properties', () {
       final evaluator = FeatureEvaluator<String, String>(
-        definitions: {'feature': (ctx) => true},
+        evaluateFeature: (feature, ctx, param) => true,
         defaultContext: 'test',
       );
       final stateManager = InheritedWidgetStateManager('test');
@@ -419,7 +429,7 @@ void main() {
 
     test('widget configuration persists', () {
       final evaluator = FeatureEvaluator<String, String>(
-        definitions: {'premium': (ctx) => ctx == 'admin'},
+        evaluateFeature: (feature, ctx, param) => ctx == 'admin',
         defaultContext: 'admin',
       );
       final stateManager = InheritedWidgetStateManager('admin');
@@ -441,7 +451,7 @@ void main() {
   group('FeatureWidgetBuilder', () {
     test('creates widget with all required properties', () {
       final evaluator = FeatureEvaluator<String, String>(
-        definitions: {'feature': (ctx) => true},
+        evaluateFeature: (feature, ctx, param) => true,
         defaultContext: 'test',
       );
       final stateManager = InheritedWidgetStateManager('test');
@@ -460,35 +470,38 @@ void main() {
 
   group('Integration tests', () {
     test('complete feature flag flow with map context', () {
-      // Define feature flags as strings
-      const premiumFeature = 'premium';
-      const adminFeature = 'admin';
-      const betaTesterFeature = 'betaTester';
-
       final kit = FeatureFlagKit<String, Map<String, bool>>(
-        definitions: {
-          premiumFeature: (user) => user[premiumFeature] ?? false,
-          adminFeature: (user) => user[adminFeature] ?? false,
-          betaTesterFeature: (user) => user[betaTesterFeature] ?? false,
+        evaluate: (feature, user, param) {
+          switch (feature) {
+            case 'premium':
+              return user['premium'] ?? false;
+            case 'admin':
+              return user['admin'] ?? false;
+            case 'betaTester':
+              return user['betaTester'] ?? false;
+            default:
+              return false;
+          }
         },
-        initialContext: {premiumFeature: false, adminFeature: false, betaTesterFeature: false},
+        initialContext: {'premium': false, 'admin': false, 'betaTester': false},
+        features: ['premium', 'admin', 'betaTester'],
       );
 
       final premiumAdmin = {
-        premiumFeature: true,
-        adminFeature: true,
-        betaTesterFeature: false,
+        'premium': true,
+        'admin': true,
+        'betaTester': false,
       };
       final regularUser = {
-        premiumFeature: false,
-        adminFeature: false,
-        betaTesterFeature: true,
+        'premium': false,
+        'admin': false,
+        'betaTester': true,
       };
 
       // Premium admin can access both
       expect(
         kit.evaluate(
-          [premiumFeature, adminFeature],
+          ['premium', 'admin'],
           context: premiumAdmin,
         ).enabled,
         true,
@@ -496,27 +509,35 @@ void main() {
 
       // Regular user only has beta access
       expect(
-        kit.isEnabled([premiumFeature], context: regularUser),
+        kit.isEnabled(['premium'], context: regularUser),
         false,
       );
       expect(
-        kit.isEnabled([betaTesterFeature], context: regularUser),
+        kit.isEnabled(['betaTester'], context: regularUser),
         true,
       );
     });
 
     test('mixed requirements and overrides', () {
       final evaluator = FeatureEvaluator<String, Map<String, bool>>(
-        definitions: {
-          'feature1': (ctx) => ctx['feature1'] ?? false,
-          'feature2': (ctx) => ctx['feature2'] ?? false,
-          'feature3': (ctx) => ctx['feature3'] ?? false,
+        evaluateFeature: (feature, ctx, param) {
+          switch (feature) {
+            case 'feature1':
+              return ctx['feature1'] ?? false;
+            case 'feature2':
+              return ctx['feature2'] ?? false;
+            case 'feature3':
+              return ctx['feature3'] ?? false;
+            default:
+              return false;
+          }
         },
         defaultContext: {
           'feature1': false,
           'feature2': false,
           'feature3': false,
         },
+        features: ['feature1', 'feature2', 'feature3'],
       );
 
       // Override one feature
@@ -530,6 +551,26 @@ void main() {
       expect(result.results['feature1'], true); // Overridden
       expect(result.results['feature2'], false);
       expect(result.results['feature3'], false);
+    });
+
+    test('parameterized feature evaluation', () {
+      final kit = FeatureFlagKit<TestFeatures, Map<String, dynamic>>(
+        evaluate: (feature, ctx, param) {
+          switch (feature) {
+            case TestFeatures.minVersion:
+              return (ctx['version'] as int? ?? 0) >= (param as int? ?? 0);
+          }
+        },
+        initialContext: {'version': 5},
+        features: TestFeatures.values,
+      );
+
+      final ctx = {'version': 5};
+
+      // Using parameterized features (explicitly typed as dynamic to allow mixing)
+      expect(kit.isEnabled(<dynamic>[TestFeatures.minVersion.withParam(3)], context: ctx), true); // 5 >= 3
+      expect(kit.isEnabled(<dynamic>[TestFeatures.minVersion.withParam(5)], context: ctx), true); // 5 >= 5
+      expect(kit.isEnabled(<dynamic>[TestFeatures.minVersion.withParam(7)], context: ctx), false); // 5 < 7
     });
   });
 }

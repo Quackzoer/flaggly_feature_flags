@@ -25,7 +25,8 @@ import 'state_manager.dart';
 /// ```
 class FeatureWidget<T, C> extends StatelessWidget {
   /// Features to check (always a list, even for single feature).
-  final List<T> features;
+  /// Can contain raw feature values (T) or FeatureRef for parameterized features.
+  final List<dynamic> features;
 
   /// The evaluator with type-safe context.
   final FeatureEvaluator<T, C> evaluator;
@@ -46,7 +47,7 @@ class FeatureWidget<T, C> extends StatelessWidget {
   final bool negate;
 
   /// Static overrides for specific features (higher priority than definitions).
-  final Map<T, bool>? overrides;
+  final Map<dynamic, bool>? overrides;
 
   /// Override context (optional). If not provided, reads from state manager.
   final C? overrideContext;
@@ -98,7 +99,8 @@ class FeatureWidget<T, C> extends StatelessWidget {
 /// ```
 class FeatureWidgetBuilder<T, C> extends StatelessWidget {
   /// Features to check (always a list, even for single feature).
-  final List<T> features;
+  /// Can contain raw feature values (T) or FeatureRef for parameterized features.
+  final List<dynamic> features;
 
   /// The evaluator with type-safe context.
   final FeatureEvaluator<T, C> evaluator;
@@ -116,7 +118,7 @@ class FeatureWidgetBuilder<T, C> extends StatelessWidget {
   final bool negate;
 
   /// Static overrides for specific features (higher priority than definitions).
-  final Map<T, bool>? overrides;
+  final Map<dynamic, bool>? overrides;
 
   /// Override context (optional). If not provided, reads from state manager.
   final C? overrideContext;

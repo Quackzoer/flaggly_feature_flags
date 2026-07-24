@@ -2,6 +2,7 @@
 export 'evaluation_result.dart';
 export 'feature_evaluator.dart';
 export 'feature_requirement.dart';
+export 'feature_ref.dart';
 
 // Context
 export 'feature_flag_context.dart';

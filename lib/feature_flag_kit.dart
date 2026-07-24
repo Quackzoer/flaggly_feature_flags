@@ -12,21 +12,26 @@ import 'state_manager.dart';
 ///
 /// Example:
 /// ```dart
-/// enum MyFeatures { isPremium, isAdmin, betaFeatures }
+/// enum MyFeatures { isPremium, isAdmin, betaFeatures, isVersionHigherThan }
 ///
 /// class AppContext extends DefaultFeatureFlagContext {
 ///   final User user;
-///   AppContext({required this.user, super.isDebugMode = false});
+///   final int appVersion;
+///   AppContext({required this.user, required this.appVersion, super.isDebugMode = false});
 /// }
 ///
 /// // Create kit once
 /// final kit = FeatureFlagKit<MyFeatures, AppContext>(
-///   definitions: {
-///     MyFeatures.isPremium: (ctx) => ctx.user.isPremium,
-///     MyFeatures.isAdmin: (ctx) => ctx.user.isAdmin,
-///     MyFeatures.betaFeatures: (ctx) => ctx.user.betaTester,
+///   evaluate: (feature, ctx, param) {
+///     return switch (feature) {
+///       MyFeatures.isPremium => ctx.user.isPremium,
+///       MyFeatures.isAdmin => ctx.user.isAdmin,
+///       MyFeatures.betaFeatures => ctx.user.betaTester,
+///       MyFeatures.isVersionHigherThan => ctx.appVersion >= (param as int? ?? 0),
+///     };
 ///   },
 ///   initialContext: myAppContext,
+///   features: MyFeatures.values,
 /// );
 ///
 /// // Wrap your app with the state manager
@@ -34,6 +39,9 @@ import 'state_manager.dart';
 ///
 /// // Use pre-typed methods (context read automatically from state manager)
 /// kit.isEnabled([MyFeatures.isPremium]);
+///
+/// // Parameterized features
+/// kit.isEnabled([MyFeatures.isVersionHigherThan(5)]);
 ///
 /// kit.evaluate([MyFeatures.isPremium]).summary;
 ///
@@ -57,16 +65,20 @@ class FeatureFlagKit<T, C> {
   /// Pre-typed requirement factories (no type parameters needed!)
   late final FeatureRequirementFactory<T, C> requirement;
 
-  /// Create a kit with feature definitions.
+  /// Create a kit with feature evaluation logic.
+  /// [evaluate] is called for each feature evaluation, receives feature, context, and optional parameter.
   /// [stateManager] defaults to [InheritedWidgetStateManager] if not provided.
+  /// [features] is required if you plan to use evaluateAll() or evaluateAllDetailed().
   FeatureFlagKit({
-    required Map<T, bool Function(C)> definitions,
+    required bool Function(T feature, C context, dynamic param) evaluate,
     required C initialContext,
     FeatureFlagStateManager<C>? stateManager,
+    List<T>? features,
   }) {
     evaluator = FeatureEvaluator(
-      definitions: definitions,
+      evaluateFeature: evaluate,
       defaultContext: initialContext,
+      features: features,
     );
     this.stateManager = stateManager ?? InheritedWidgetStateManager(initialContext);
     requirement = FeatureRequirementFactory<T, C>();
@@ -88,12 +100,13 @@ class FeatureFlagKit<T, C> {
 
   /// Evaluate features with pre-applied types. Returns detailed result.
   /// Reads context from state manager, or use [context] to override.
+  /// [features] can be raw feature values (T) or FeatureRef for parameterized features.
   EvaluationResult<T> evaluate(
-    List<T> features, {
+    List<dynamic> features, {
     C? context,
     FeatureRequirement<T, C>? requirement,
     bool negate = false,
-    Map<T, bool>? overrides,
+    Map<dynamic, bool>? overrides,
   }) {
     return evaluator.evaluate(
       features,
@@ -106,12 +119,13 @@ class FeatureFlagKit<T, C> {
 
   /// Simple boolean: are features enabled? Uses evaluate under the hood.
   /// Reads context from state manager, or use [context] to override.
+  /// [features] can be raw feature values (T) or FeatureRef for parameterized features.
   bool isEnabled(
-    List<T> features, {
+    List<dynamic> features, {
     C? context,
     FeatureRequirement<T, C>? requirement,
     bool negate = false,
-    Map<T, bool>? overrides,
+    Map<dynamic, bool>? overrides,
   }) {
     return evaluator.isEnabled(
       features,
@@ -152,12 +166,12 @@ class FeatureFlagKit<T, C> {
   /// }
   /// ```
   FeatureWidget<T, C> createWidget({
-    required List<T> features,
+    required List<dynamic> features,
     required Widget child,
     Widget? fallback,
     FeatureRequirement<T, C>? requirement,
     bool negate = false,
-    Map<T, bool>? overrides,
+    Map<dynamic, bool>? overrides,
     C? context,
   }) {
     return FeatureWidget(
@@ -177,11 +191,11 @@ class FeatureFlagKit<T, C> {
   /// Context is read from state manager (or override with [context]).
   /// Can be called directly in build().
   FeatureWidgetBuilder<T, C> createWidgetBuilder({
-    required List<T> features,
+    required List<dynamic> features,
     required Widget Function(BuildContext, bool) builder,
     FeatureRequirement<T, C>? requirement,
     bool negate = false,
-    Map<T, bool>? overrides,
+    Map<dynamic, bool>? overrides,
     C? context,
   }) {
     return FeatureWidgetBuilder(
