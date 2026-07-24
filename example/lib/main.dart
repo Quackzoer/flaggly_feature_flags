@@ -125,9 +125,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       counter++;
       // Update context in kit - will trigger rebuilds for all widgets
-      appKit.updateContext(
-        appKit.getContext().copyWithValues(counter: counter),
-      );
+      appKit.updateContextValues((ctx) => ctx.copyWithValues(counter: counter));
     });
   }
 
@@ -135,9 +133,7 @@ class _HomePageState extends State<HomePage> {
     // Start a 3-second timer
     timer = Timer(const Duration(seconds: 3), () {
       // Update context - feature becomes visible
-      appKit.updateContext(
-        appKit.getContext().copyWithValues(timerExpired: true),
-      );
+      appKit.updateContextValues((ctx) => ctx.copyWithValues(timerExpired: true));
       _showSnackBar('Timer expired! Async feature is now visible.');
     });
 

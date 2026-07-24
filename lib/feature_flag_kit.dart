@@ -94,6 +94,21 @@ class FeatureFlagKit<T, C> {
   /// Update the context in the state manager (triggers rebuilds).
   void updateContext(C newContext) => stateManager.updateContext(newContext);
 
+  /// Update specific context values using a builder function.
+  /// Simplifies partial context updates without boilerplate.
+  ///
+  /// Example:
+  /// ```dart
+  /// // Instead of:
+  /// kit.updateContext(kit.getContext().copyWithValues(counter: 5));
+  ///
+  /// // Use this:
+  /// kit.updateContextValues((ctx) => ctx.copyWithValues(counter: 5));
+  /// ```
+  void updateContextValues(C Function(C currentContext) builder) {
+    updateContext(builder(getContext()));
+  }
+
   // ============================================================================
   // Evaluation Methods (pre-typed, no type parameters needed)
   // ============================================================================
