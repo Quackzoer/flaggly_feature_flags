@@ -3,10 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flaggly_feature_flags/flaggly_feature_flags.dart';
 
-void main() {
-  runApp(const FeatureFlagsExampleApp());
-}
-
 /// Feature flags for the example app
 enum AppFeatures {
   /// Shown only on Android
@@ -62,6 +58,36 @@ class AppContext extends DefaultFeatureFlagContext {
       'AppContext(version: $simVersion, counter: $counter, timerExpired: $timerExpired, isAndroid: $isAndroid, isIOS: $isIOS)';
 }
 
+late FeatureFlagKit<AppFeatures, AppContext> appKit;
+
+void main() {
+  // Create initial context
+  final appVersion = DateTime.now().second % 2 == 0 ? 1.5 : 2.5;
+  final initialContext = AppContext(
+    simVersion: appVersion,
+    counter: 0,
+    timerExpired: false,
+  );
+
+  // Create kit
+  appKit = FeatureFlagKit<AppFeatures, AppContext>(
+    evaluate: (feature, ctx, param) {
+      return switch (feature) {
+        AppFeatures.androidOnly => ctx.isAndroid,
+        AppFeatures.iosOnly => ctx.isIOS,
+        AppFeatures.versionCheck => ctx.simVersion >= 2.0,
+        AppFeatures.counterMilestone => ctx.counter >= 5,
+        AppFeatures.timerExpired => ctx.timerExpired,
+      };
+    },
+    initialContext: initialContext,
+    features: AppFeatures.values,
+  );
+
+  // Wrap app with state manager
+  runApp(appKit.stateManager.wrap(const FeatureFlagsExampleApp()));
+}
+
 class FeatureFlagsExampleApp extends StatelessWidget {
   const FeatureFlagsExampleApp({super.key});
 
@@ -86,38 +112,8 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late FeatureFlagKit<AppFeatures, AppContext> kit;
-  late AppContext currentContext;
   int counter = 0;
   Timer? timer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    // Initialize context with random app version (1.5 or 2.5)
-    final appVersion = DateTime.now().second % 2 == 0 ? 1.5 : 2.5;
-    currentContext = AppContext(
-      simVersion: appVersion,
-      counter: 0,
-      timerExpired: false,
-    );
-
-    // Set up the feature flags kit
-    kit = FeatureFlagKit<AppFeatures, AppContext>(
-      evaluate: (feature, ctx, param) {
-        return switch (feature) {
-          AppFeatures.androidOnly => ctx.isAndroid,
-          AppFeatures.iosOnly => ctx.isIOS,
-          AppFeatures.versionCheck => ctx.simVersion >= 2.0,
-          AppFeatures.counterMilestone => ctx.counter >= 5,
-          AppFeatures.timerExpired => ctx.timerExpired,
-        };
-      },
-      initialContext: currentContext,
-      features: AppFeatures.values,
-    );
-  }
 
   @override
   void dispose() {
@@ -128,18 +124,20 @@ class _HomePageState extends State<HomePage> {
   void _incrementCounter() {
     setState(() {
       counter++;
-      currentContext = currentContext.copyWithValues(counter: counter);
-      kit.updateContext(currentContext);
+      // Update context in kit - will trigger rebuilds for all widgets
+      appKit.updateContext(
+        appKit.getContext().copyWithValues(counter: counter),
+      );
     });
   }
 
   void _startTimer() {
     // Start a 3-second timer
     timer = Timer(const Duration(seconds: 3), () {
-      setState(() {
-        currentContext = currentContext.copyWithValues(timerExpired: true);
-        kit.updateContext(currentContext);
-      });
+      // Update context - feature becomes visible
+      appKit.updateContext(
+        appKit.getContext().copyWithValues(timerExpired: true),
+      );
       _showSnackBar('Timer expired! Async feature is now visible.');
     });
 
@@ -165,7 +163,7 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Context Display Card
-            _ContextCard(context: currentContext),
+            _ContextCard(),
             const SizedBox(height: 24),
 
             // Platform Features
@@ -174,7 +172,7 @@ class _HomePageState extends State<HomePage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            kit.createWidget(
+            appKit.createWidget(
               features: [AppFeatures.androidOnly],
               child: _FeatureCard(
                 title: '📱 Android Only',
@@ -184,7 +182,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             const SizedBox(height: 12),
-            kit.createWidget(
+            appKit.createWidget(
               features: [AppFeatures.iosOnly],
               child: _FeatureCard(
                 title: '🍎 iOS Only',
@@ -201,7 +199,7 @@ class _HomePageState extends State<HomePage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            kit.createWidget(
+            appKit.createWidget(
               features: [AppFeatures.versionCheck],
               child: _FeatureCard(
                 title: '🚀 Version 2.0+ Feature',
@@ -228,7 +226,6 @@ class _HomePageState extends State<HomePage> {
             _CounterSection(
               counter: counter,
               onIncrement: _incrementCounter,
-              kit: kit,
             ),
             const SizedBox(height: 24),
 
@@ -238,7 +235,7 @@ class _HomePageState extends State<HomePage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            kit.createWidget(
+            appKit.createWidget(
               features: [AppFeatures.timerExpired],
               child: _FeatureCard(
                 title: '⏰ Timer Expired!',
@@ -264,7 +261,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 24),
 
             // Feature Summary
-            _FeatureSummary(kit: kit, context: currentContext),
+            _FeatureSummary(),
           ],
         ),
       ),
@@ -274,12 +271,10 @@ class _HomePageState extends State<HomePage> {
 
 /// Displays current context values
 class _ContextCard extends StatelessWidget {
-  final AppContext context;
-
-  const _ContextCard({required this.context});
-
   @override
   Widget build(BuildContext context) {
+    final ctx = appKit.getContext();
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -291,12 +286,12 @@ class _ContextCard extends StatelessWidget {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            _ContextRow(label: 'Platform', value: this.context.isAndroid ? 'Android' : 'iOS'),
-            _ContextRow(label: 'App Version', value: '${this.context.simVersion}'),
-            _ContextRow(label: 'Counter', value: '${this.context.counter}'),
+            _ContextRow(label: 'Platform', value: ctx.isAndroid ? 'Android' : 'iOS'),
+            _ContextRow(label: 'App Version', value: '${ctx.simVersion}'),
+            _ContextRow(label: 'Counter', value: '${ctx.counter}'),
             _ContextRow(
               label: 'Timer Expired',
-              value: this.context.timerExpired ? '✓ Yes' : '✗ No',
+              value: ctx.timerExpired ? '✓ Yes' : '✗ No',
             ),
           ],
         ),
@@ -384,12 +379,10 @@ class _FeatureCard extends StatelessWidget {
 class _CounterSection extends StatelessWidget {
   final int counter;
   final VoidCallback onIncrement;
-  final FeatureFlagKit<AppFeatures, AppContext> kit;
 
   const _CounterSection({
     required this.counter,
     required this.onIncrement,
-    required this.kit,
   });
 
   @override
@@ -430,7 +423,7 @@ class _CounterSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         // Feature appears when counter >= 5
-        kit.createWidget(
+        appKit.createWidget(
           features: [AppFeatures.counterMilestone],
           child: _FeatureCard(
             title: '🎉 Milestone Reached!',
@@ -461,14 +454,10 @@ class _CounterSection extends StatelessWidget {
 
 /// Shows all feature states
 class _FeatureSummary extends StatelessWidget {
-  final FeatureFlagKit<AppFeatures, AppContext> kit;
-  final AppContext context;
-
-  const _FeatureSummary({required this.kit, required this.context});
-
   @override
   Widget build(BuildContext context) {
-    final results = kit.evaluateAll(context: this.context);
+    final ctx = appKit.getContext();
+    final results = appKit.evaluateAll(context: ctx);
 
     return Card(
       child: Padding(

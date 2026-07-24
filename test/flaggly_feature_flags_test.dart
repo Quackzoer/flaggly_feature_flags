@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flaggly_feature_flags/flaggly_feature_flags.dart';
+import 'package:flaggly_feature_flags/feature_evaluator.dart';
+import 'package:flaggly_feature_flags/state_manager.dart';
 
 enum TestFeatures { minVersion }
 
