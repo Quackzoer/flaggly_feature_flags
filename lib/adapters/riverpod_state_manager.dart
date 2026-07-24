@@ -125,6 +125,13 @@ class RiverpodStateManager<C> implements FeatureFlagStateManager<C> {
     // Can be called outside of widgets if you have access to the manager.
     return _currentContext;
   }
+
+  @override
+  C getContextWithDependency(BuildContext context) {
+    // For Riverpod, dependencies are handled through the ref system,
+    // so just return the context. Use contextProvider.watch() in consumer widgets.
+    return _currentContext;
+  }
 }
 
 /// Factory function to create a RiverpodStateManager.

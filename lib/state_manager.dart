@@ -28,6 +28,12 @@ abstract interface class FeatureFlagStateManager<C> {
   /// Note: Use this carefully outside of widgets. In widgets, prefer
   /// letting kit methods read context automatically.
   C getContext();
+
+  /// Get context with proper dependency tracking.
+  /// Use this in widgets to ensure rebuilds when context changes.
+  C getContextWithDependency(BuildContext context) {
+    return getContext();
+  }
 }
 
 /// Default state manager using InheritedWidget.
@@ -66,6 +72,13 @@ class InheritedWidgetStateManager<C> implements FeatureFlagStateManager<C> {
   @override
   C getContext() {
     return _state.currentContext;
+  }
+
+  @override
+  C getContextWithDependency(BuildContext context) {
+    // Establish dependency on the InheritedWidget
+    final inheritedWidget = context.dependOnInheritedWidgetOfExactType<_FeatureFlagInheritedWidget<C>>();
+    return inheritedWidget?.context ?? _state.currentContext;
   }
 }
 
