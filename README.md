@@ -72,6 +72,7 @@ class User {
 
 ### 2. Create the Kit (Single Entry Point)
 
+**Simple approach:**
 ```dart
 final kit = FeatureFlagKit<MyFeatures, AppContext>(
   evaluate: (feature, ctx, param) {
@@ -81,18 +82,42 @@ final kit = FeatureFlagKit<MyFeatures, AppContext>(
       MyFeatures.isVersionHigherThan => ctx.appVersion >= (param as int? ?? 0),
     };
   },
-  initialContext: AppContext(
-    user: User(
-      id: '123',
-      name: 'John',
-      isPremium: true,
-      isAdmin: false,
-    ),
-    appVersion: 2.5,
-  ),
+  initialContext: AppContext(...),
   features: MyFeatures.values,
 );
 ```
+
+**Better approach: Extract evaluators for reusability & testability**
+```dart
+// Define typed evaluators
+typedef FeatureEvaluator = bool Function(AppContext context, dynamic param);
+
+bool _evaluateAdminFeature(AppContext ctx, dynamic _) => ctx.user.isAdmin;
+bool _evaluatePremiumFeature(AppContext ctx, dynamic _) => ctx.user.isPremium;
+bool _evaluateVersionFeature(AppContext ctx, dynamic param) => 
+  ctx.appVersion >= (param as int? ?? 0);
+
+// Use them in the kit
+final kit = FeatureFlagKit<MyFeatures, AppContext>(
+  evaluate: (feature, ctx, param) {
+    return switch (feature) {
+      MyFeatures.isAdmin => _evaluateAdminFeature(ctx, param),
+      MyFeatures.isPremium => _evaluatePremiumFeature(ctx, param),
+      MyFeatures.isVersionHigherThan => _evaluateVersionFeature(ctx, param),
+    };
+  },
+  initialContext: AppContext(...),
+  features: MyFeatures.values,
+);
+```
+
+**Benefits of extracted evaluators:**
+- ✨ Each feature's logic is testable independently
+- ✨ Evaluators can be reused across multiple features
+- ✨ Easier to maintain and debug
+- ✨ Compose with other functions
+
+See `example/lib/main_with_evaluators.dart` for a complete working example using this pattern.
 
 ### 3. Wrap Your App
 
