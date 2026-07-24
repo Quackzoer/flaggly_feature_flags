@@ -272,11 +272,22 @@ class _HomePageState extends State<HomePage> {
 }
 
 /// Displays current context values
-class _ContextCard extends StatelessWidget {
+class _ContextCard extends StatefulWidget {
+  @override
+  State<_ContextCard> createState() => _ContextCardState();
+}
+
+class _ContextCardState extends State<_ContextCard> {
+  late AppContext ctx;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ctx = appKit.getContext();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ctx = appKit.getContext();
-
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -455,12 +466,23 @@ class _CounterSection extends StatelessWidget {
 }
 
 /// Shows all feature states
-class _FeatureSummary extends StatelessWidget {
+class _FeatureSummary extends StatefulWidget {
+  @override
+  State<_FeatureSummary> createState() => _FeatureSummaryState();
+}
+
+class _FeatureSummaryState extends State<_FeatureSummary> {
+  late Map<AppFeatures, bool> results;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ctx = appKit.getContext();
+    results = appKit.evaluateAll(context: ctx);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ctx = appKit.getContext();
-    final results = appKit.evaluateAll(context: ctx);
-
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
