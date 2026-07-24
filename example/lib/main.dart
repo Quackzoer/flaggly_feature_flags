@@ -152,120 +152,122 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Feature Flags Demo'),
-        elevation: 0,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Context Display Card
-            _ContextCard(),
-            const SizedBox(height: 24),
+    return Builder(builder: (context) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Feature Flags Demo'),
+          elevation: 0,
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Context Display Card
+              _ContextCard(),
+              const SizedBox(height: 24),
 
-            // Platform Features
-            const Text(
-              'Platform Features',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            appKit.createWidget(
-              features: [AppFeatures.androidOnly],
-              child: _FeatureCard(
-                title: '📱 Android Only',
-                description: 'This only appears on Android devices',
-                icon: Icons.android,
-                color: Colors.green,
+              // Platform Features
+              const Text(
+                'Platform Features',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-            ),
-            const SizedBox(height: 12),
-            appKit.createWidget(
-              features: [AppFeatures.iosOnly],
-              child: _FeatureCard(
-                title: '🍎 iOS Only',
-                description: 'This only appears on iOS devices',
-                icon: Icons.apple,
-                color: Colors.grey,
+              const SizedBox(height: 12),
+              appKit.createWidget(
+                features: [AppFeatures.androidOnly],
+                child: _FeatureCard(
+                  title: '📱 Android Only',
+                  description: 'This only appears on Android devices',
+                  icon: Icons.android,
+                  color: Colors.green,
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 12),
+              appKit.createWidget(
+                features: [AppFeatures.iosOnly],
+                child: _FeatureCard(
+                  title: '🍎 iOS Only',
+                  description: 'This only appears on iOS devices',
+                  icon: Icons.apple,
+                  color: Colors.grey,
+                ),
+              ),
+              const SizedBox(height: 24),
 
-            // Version Feature
-            const Text(
-              'Version Check',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            appKit.createWidget(
-              features: [AppFeatures.versionCheck],
-              child: _FeatureCard(
-                title: '🚀 Version 2.0+ Feature',
-                description:
-                    'This only appears when app version is 2.0 or higher',
-                icon: Icons.star,
-                color: Colors.amber,
+              // Version Feature
+              const Text(
+                'Version Check',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              fallback: _FeatureCard(
-                title: '📦 Upgrade Required',
-                description: 'This feature requires app version 2.0+',
-                icon: Icons.lock,
-                color: Colors.red,
+              const SizedBox(height: 12),
+              appKit.createWidget(
+                features: [AppFeatures.versionCheck],
+                child: _FeatureCard(
+                  title: '🚀 Version 2.0+ Feature',
+                  description:
+                      'This only appears when app version is 2.0 or higher',
+                  icon: Icons.star,
+                  color: Colors.amber,
+                ),
+                fallback: _FeatureCard(
+                  title: '📦 Upgrade Required',
+                  description: 'This feature requires app version 2.0+',
+                  icon: Icons.lock,
+                  color: Colors.red,
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            // Counter Feature
-            const Text(
-              'Counter-Based Feature',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            _CounterSection(
-              counter: counter,
-              onIncrement: _incrementCounter,
-            ),
-            const SizedBox(height: 24),
-
-            // Async/Timer Feature
-            const Text(
-              'Async Feature (Timer)',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            appKit.createWidget(
-              features: [AppFeatures.timerExpired],
-              child: _FeatureCard(
-                title: '⏰ Timer Expired!',
-                description:
-                    'This appeared after the timer expired and context was updated',
-                icon: Icons.check_circle,
-                color: Colors.green,
+              // Counter Feature
+              const Text(
+                'Counter-Based Feature',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              fallback: Padding(
-                padding: const EdgeInsets.all(16),
-                child: ElevatedButton.icon(
-                  onPressed: _startTimer,
-                  icon: const Icon(Icons.timer),
-                  label: const Text('Start 3-Second Timer'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    backgroundColor: Colors.blue,
-                    foregroundColor: Colors.white,
+              const SizedBox(height: 12),
+              _CounterSection(
+                counter: counter,
+                onIncrement: _incrementCounter,
+              ),
+              const SizedBox(height: 24),
+
+              // Async/Timer Feature
+              const Text(
+                'Async Feature (Timer)',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              appKit.createWidget(
+                features: [AppFeatures.timerExpired],
+                child: _FeatureCard(
+                  title: '⏰ Timer Expired!',
+                  description:
+                      'This appeared after the timer expired and context was updated',
+                  icon: Icons.check_circle,
+                  color: Colors.green,
+                ),
+                fallback: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ElevatedButton.icon(
+                    onPressed: _startTimer,
+                    icon: const Icon(Icons.timer),
+                    label: const Text('Start 3-Second Timer'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      backgroundColor: Colors.blue,
+                      foregroundColor: Colors.white,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            // Feature Summary
-            _FeatureSummary(),
-          ],
+              // Feature Summary
+              _FeatureSummary(),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 
