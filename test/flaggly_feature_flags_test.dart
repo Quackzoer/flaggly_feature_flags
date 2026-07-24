@@ -74,7 +74,7 @@ void main() {
 
     test('custom() uses provided logic', () {
       final requirement = FeatureRequirement.custom(
-        (results, ctx) => results['a'] as bool? ?? false || ctx == 'admin',
+        (results, ctx) => (results['a'] ?? false) || ctx == 'admin',
       );
 
       expect(requirement.evaluate({'a': true}, 'user'), true);
@@ -277,28 +277,31 @@ void main() {
           'admin': (ctx) => ctx['isAdmin'] as bool,
           'betaTester': (ctx) => ctx['betaTester'] as bool,
         },
-        defaultContext: {'isPremium': true, 'isAdmin': false, 'betaTester': true},
+        initialContext: {'isPremium': true, 'isAdmin': false, 'betaTester': true},
       );
     });
 
     test('creates with evaluator initialized', () {
       expect(kit.evaluator, isNotNull);
-      expect(kit.defaultContext, isNotNull);
+      expect(kit.stateManager, isNotNull);
       expect(kit.requirement, isNotNull);
     });
 
     test('evaluate delegates to evaluator', () {
-      final result = kit.evaluate(['premium']);
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
+      final result = kit.evaluate(['premium'], context: ctx);
       expect(result.enabled, true);
     });
 
     test('isEnabled returns boolean', () {
-      expect(kit.isEnabled(['premium']), true);
-      expect(kit.isEnabled(['admin']), false);
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
+      expect(kit.isEnabled(['premium'], context: ctx), true);
+      expect(kit.isEnabled(['admin'], context: ctx), false);
     });
 
     test('evaluateAll returns all features', () {
-      final results = kit.evaluateAll();
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
+      final results = kit.evaluateAll(context: ctx);
       expect(results.length, 3);
       expect(results['premium'], true);
       expect(results['admin'], false);
@@ -306,44 +309,53 @@ void main() {
     });
 
     test('evaluateAllDetailed returns detailed results', () {
-      final results = kit.evaluateAllDetailed();
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
+      final results = kit.evaluateAllDetailed(context: ctx);
       expect(results['premium']!.enabled, true);
       expect(results['admin']!.enabled, false);
     });
 
     test('requirement.all pre-typed factory', () {
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
       final req = kit.requirement.all;
       final result = kit.evaluate(
         ['premium', 'admin'],
+        context: ctx,
         requirement: req,
       );
       expect(result.enabled, false); // admin is false
     });
 
     test('requirement.any pre-typed factory', () {
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
       final req = kit.requirement.any;
       final result = kit.evaluate(
         ['premium', 'admin'],
+        context: ctx,
         requirement: req,
       );
       expect(result.enabled, true); // premium is true
     });
 
     test('requirement.some pre-typed factory', () {
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
       final req = kit.requirement.some(2);
       final result = kit.evaluate(
         ['premium', 'admin', 'betaTester'],
+        context: ctx,
         requirement: req,
       );
       expect(result.enabled, true); // 2 features are true
     });
 
     test('requirement.custom pre-typed factory', () {
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
       final req = kit.requirement.custom((results, ctx) {
-        return results['premium']! || results['betaTester']!;
+        return (results['admin'] ?? false) || (results['betaTester'] ?? false);
       });
       final result = kit.evaluate(
         ['admin', 'betaTester'],
+        context: ctx,
         requirement: req,
       );
       expect(result.enabled, true);
@@ -369,12 +381,13 @@ void main() {
     });
 
     test('supports multiple features with different requirements', () {
+      final ctx = {'isPremium': true, 'isAdmin': false, 'betaTester': true};
       expect(
-        kit.evaluate(['premium', 'admin'], requirement: kit.requirement.all).enabled,
+        kit.evaluate(['premium', 'admin'], context: ctx, requirement: kit.requirement.all).enabled,
         false,
       );
       expect(
-        kit.evaluate(['premium', 'admin'], requirement: kit.requirement.any).enabled,
+        kit.evaluate(['premium', 'admin'], context: ctx, requirement: kit.requirement.any).enabled,
         true,
       );
     });
@@ -384,15 +397,18 @@ void main() {
     test('creates widget with all required properties', () {
       final evaluator = FeatureEvaluator<String, String>(
         definitions: {'feature': (ctx) => true},
+        defaultContext: 'test',
       );
+      final stateManager = InheritedWidgetStateManager('test');
 
       final widget = FeatureWidget<String, String>(
         features: ['feature'],
         evaluator: evaluator,
-        child: const Text('Child'),
+        stateManager: stateManager,
         requirement: FeatureRequirement.all(),
         fallback: const Text('Fallback'),
         negate: false,
+        child: const Text('Child'),
       );
 
       expect(widget.features, ['feature']);
@@ -404,14 +420,17 @@ void main() {
     test('widget configuration persists', () {
       final evaluator = FeatureEvaluator<String, String>(
         definitions: {'premium': (ctx) => ctx == 'admin'},
+        defaultContext: 'admin',
       );
+      final stateManager = InheritedWidgetStateManager('admin');
 
       final widget = FeatureWidget<String, String>(
         features: ['premium'],
         evaluator: evaluator,
-        child: const Text('Premium Content'),
+        stateManager: stateManager,
         negate: true,
         overrides: {'premium': true},
+        child: const Text('Premium Content'),
       );
 
       expect(widget.negate, true);
@@ -423,11 +442,14 @@ void main() {
     test('creates widget with all required properties', () {
       final evaluator = FeatureEvaluator<String, String>(
         definitions: {'feature': (ctx) => true},
+        defaultContext: 'test',
       );
+      final stateManager = InheritedWidgetStateManager('test');
 
       final widget = FeatureWidgetBuilder<String, String>(
         features: ['feature'],
         evaluator: evaluator,
+        stateManager: stateManager,
         builder: (context, enabled) => Text(enabled ? 'Enabled' : 'Disabled'),
       );
 
@@ -449,6 +471,7 @@ void main() {
           adminFeature: (user) => user[adminFeature] ?? false,
           betaTesterFeature: (user) => user[betaTesterFeature] ?? false,
         },
+        initialContext: {premiumFeature: false, adminFeature: false, betaTesterFeature: false},
       );
 
       final premiumAdmin = {
@@ -467,7 +490,6 @@ void main() {
         kit.evaluate(
           [premiumFeature, adminFeature],
           context: premiumAdmin,
-          requirement: kit.requirement.all,
         ).enabled,
         true,
       );

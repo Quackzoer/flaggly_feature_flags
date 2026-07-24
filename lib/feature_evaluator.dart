@@ -5,7 +5,7 @@ import 'feature_requirement.dart';
 /// T = feature type, C = context type
 ///
 /// Provides two methods:
-/// 1. evaluate() - returns detailed EvaluationResult<T> (why it passed/failed)
+/// 1. evaluate() - returns detailed `EvaluationResult<T>` (why it passed/failed)
 /// 2. isEnabled() - returns just bool (simpler, uses evaluate under the hood)
 ///
 /// Example:
@@ -94,7 +94,7 @@ class FeatureEvaluator<T, C> {
     Map<T, bool>? overrides,
   }) {
     final ctx = _getContext(context);
-    final req = requirement ?? (FeatureRequirement.all() as FeatureRequirement<T, C>);
+    final req = requirement ?? FeatureRequirement.all();
 
     if (features.isEmpty) {
       final enabled = !negate;

@@ -4,17 +4,20 @@ import 'evaluation_result.dart';
 import 'feature_evaluator.dart';
 import 'feature_requirement.dart';
 import 'feature_widget.dart';
+import 'state_manager.dart';
 
 /// Pre-typed kit for a specific feature type T and context type C.
-/// Eliminates boilerplate when defining your feature flags.
-/// Includes pre-typed FeatureRequirement factories!
+/// Single entry point for the entire library.
+/// Handles context management, evaluation, and widget creation.
 ///
 /// Example:
 /// ```dart
 /// enum MyFeatures { isPremium, isAdmin, betaFeatures }
-/// class AppContext { final User user; }
 ///
-/// typedef MyEvaluate = bool Function(AppContext);
+/// class AppContext extends DefaultFeatureFlagContext {
+///   final User user;
+///   AppContext({required this.user, super.isDebugMode = false});
+/// }
 ///
 /// // Create kit once
 /// final kit = FeatureFlagKit<MyFeatures, AppContext>(
@@ -23,57 +26,68 @@ import 'feature_widget.dart';
 ///     MyFeatures.isAdmin: (ctx) => ctx.user.isAdmin,
 ///     MyFeatures.betaFeatures: (ctx) => ctx.user.betaTester,
 ///   },
-///   defaultContext: myAppContext,
+///   initialContext: myAppContext,
 /// );
 ///
-/// // Use pre-typed methods (no type parameters needed!)
+/// // Wrap your app with the state manager
+/// runApp(kit.stateManager.wrap(MyApp()));
+///
+/// // Use pre-typed methods (context read automatically from state manager)
 /// kit.isEnabled([MyFeatures.isPremium]);
 ///
 /// kit.evaluate([MyFeatures.isPremium]).summary;
+///
+/// // Update context
+/// kit.updateContext(currentContext.copyWith(region: 'EU'));
 ///
 /// // Use pre-typed requirements
 /// kit.createWidget(
 ///   features: [MyFeatures.isPremium, MyFeatures.isAdmin],
 ///   child: Text('Premium AND Admin'),
-///   requirement: kit.requirement.all,  // Pre-typed!
+///   requirement: kit.requirement.all,
 /// );
-///
-/// // Direct widget creation in build()
-/// @override
-/// Widget build(BuildContext context) {
-///   return kit.createWidget(
-///     features: [MyFeatures.isPremium],
-///     child: Text('Premium'),
-///   );
-/// }
 /// ```
 class FeatureFlagKit<T, C> {
   /// The evaluator with pre-applied types.
   late final FeatureEvaluator<T, C> evaluator;
 
-  /// Default context (optional).
-  final C? defaultContext;
+  /// State manager (handles context lifecycle and updates).
+  late final FeatureFlagStateManager<C> stateManager;
 
   /// Pre-typed requirement factories (no type parameters needed!)
-  late final _RequirementFactory<T, C> requirement;
+  late final FeatureRequirementFactory<T, C> requirement;
 
   /// Create a kit with feature definitions.
+  /// [stateManager] defaults to [InheritedWidgetStateManager] if not provided.
   FeatureFlagKit({
     required Map<T, bool Function(C)> definitions,
-    this.defaultContext,
+    required C initialContext,
+    FeatureFlagStateManager<C>? stateManager,
   }) {
     evaluator = FeatureEvaluator(
       definitions: definitions,
-      defaultContext: defaultContext,
+      defaultContext: initialContext,
     );
-    requirement = _RequirementFactory<T, C>();
+    this.stateManager = stateManager ?? InheritedWidgetStateManager(initialContext);
+    requirement = FeatureRequirementFactory<T, C>();
   }
+
+  // ============================================================================
+  // Context Management
+  // ============================================================================
+
+  /// Get the current context from the state manager.
+  C getContext() => stateManager.getContext();
+
+  /// Update the context in the state manager (triggers rebuilds).
+  void updateContext(C newContext) => stateManager.updateContext(newContext);
 
   // ============================================================================
   // Evaluation Methods (pre-typed, no type parameters needed)
   // ============================================================================
 
   /// Evaluate features with pre-applied types. Returns detailed result.
+  /// Reads context from state manager, or use [context] to override.
   EvaluationResult<T> evaluate(
     List<T> features, {
     C? context,
@@ -83,7 +97,7 @@ class FeatureFlagKit<T, C> {
   }) {
     return evaluator.evaluate(
       features,
-      context: context,
+      context: context ?? stateManager.getContext(),
       requirement: requirement,
       negate: negate,
       overrides: overrides,
@@ -91,6 +105,7 @@ class FeatureFlagKit<T, C> {
   }
 
   /// Simple boolean: are features enabled? Uses evaluate under the hood.
+  /// Reads context from state manager, or use [context] to override.
   bool isEnabled(
     List<T> features, {
     C? context,
@@ -100,7 +115,7 @@ class FeatureFlagKit<T, C> {
   }) {
     return evaluator.isEnabled(
       features,
-      context: context,
+      context: context ?? stateManager.getContext(),
       requirement: requirement,
       negate: negate,
       overrides: overrides,
@@ -108,13 +123,15 @@ class FeatureFlagKit<T, C> {
   }
 
   /// Evaluate all features at once. Returns simple bool map.
+  /// Reads context from state manager, or use [context] to override.
   Map<T, bool> evaluateAll({C? context}) {
-    return evaluator.evaluateAll(context: context);
+    return evaluator.evaluateAll(context: context ?? stateManager.getContext());
   }
 
   /// Evaluate all features with detailed results.
+  /// Reads context from state manager, or use [context] to override.
   Map<T, EvaluationResult<T>> evaluateAllDetailed({C? context}) {
-    return evaluator.evaluateAllDetailed(context: context);
+    return evaluator.evaluateAllDetailed(context: context ?? stateManager.getContext());
   }
 
   // ============================================================================
@@ -122,6 +139,7 @@ class FeatureFlagKit<T, C> {
   // ============================================================================
 
   /// Create a pre-typed FeatureWidget (works for single or multiple features).
+  /// Context is read from state manager (or override with [context]).
   /// Can be called directly in build().
   ///
   /// ```dart
@@ -140,19 +158,23 @@ class FeatureFlagKit<T, C> {
     FeatureRequirement<T, C>? requirement,
     bool negate = false,
     Map<T, bool>? overrides,
+    C? context,
   }) {
     return FeatureWidget(
       features: features,
       evaluator: evaluator,
+      stateManager: stateManager,
       requirement: requirement,
-      child: child,
       fallback: fallback,
       negate: negate,
       overrides: overrides,
+      overrideContext: context,
+      child: child,
     );
   }
 
   /// Create a pre-typed FeatureWidgetBuilder (works for single or multiple features).
+  /// Context is read from state manager (or override with [context]).
   /// Can be called directly in build().
   FeatureWidgetBuilder<T, C> createWidgetBuilder({
     required List<T> features,
@@ -160,21 +182,24 @@ class FeatureFlagKit<T, C> {
     FeatureRequirement<T, C>? requirement,
     bool negate = false,
     Map<T, bool>? overrides,
+    C? context,
   }) {
     return FeatureWidgetBuilder(
       features: features,
       evaluator: evaluator,
+      stateManager: stateManager,
       requirement: requirement,
       builder: builder,
       negate: negate,
       overrides: overrides,
+      overrideContext: context,
     );
   }
 }
 
-/// Pre-typed requirement factories for use with FeatureFlagKit<T, C>.
-/// Eliminates need to type generics: kit.requirement.all instead of FeatureRequirement.all<T, C>().
-class _RequirementFactory<T, C> {
+/// Pre-typed requirement factories for use with FeatureFlagKit.
+/// Eliminates need to type generics: kit.requirement.all instead of FeatureRequirement.all().
+class FeatureRequirementFactory<T, C> {
   /// All features must be true.
   FeatureRequirement<T, C> get all => FeatureRequirement.all();
 
@@ -187,9 +212,8 @@ class _RequirementFactory<T, C> {
 
   /// Custom logic with access to results and context.
   FeatureRequirement<T, C> custom(bool Function(Map<T, bool>, C) logic) {
-    // Cast the dynamic-accepting factory to properly typed requirement
     return FeatureRequirement.custom(
       (results, ctx) => logic(results as Map<T, bool>, ctx as C),
-    ) as FeatureRequirement<T, C>;
+    );
   }
 }

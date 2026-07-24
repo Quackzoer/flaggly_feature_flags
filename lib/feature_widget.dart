@@ -1,25 +1,25 @@
 import 'package:flutter/widgets.dart';
 import 'feature_evaluator.dart';
 import 'feature_requirement.dart';
+import 'state_manager.dart';
 
 /// Type-safe feature widget. Shows/hides child based on features.
 /// T = feature type, C = context type
 /// Always takes a list of features (even for single feature).
+/// Reads context from state manager (or override with context parameter).
 ///
 /// Example:
 /// ```dart
 /// // Single feature (pass as list with 1 item)
-/// FeatureWidget<MyFeatures, AppContext>(
+/// kit.createWidget(
 ///   features: [MyFeatures.isPremium],
-///   evaluator: evaluator,
 ///   child: Text('Premium only'),
 /// )
 ///
 /// // Multiple features
-/// FeatureWidget<MyFeatures, AppContext>(
+/// kit.createWidget(
 ///   features: [MyFeatures.isPremium, MyFeatures.isAdmin],
-///   evaluator: evaluator,
-///   requirement: FeatureRequirement.all<MyFeatures, AppContext>(),
+///   requirement: kit.requirement.all,
 ///   child: Text('Premium AND Admin'),
 /// )
 /// ```
@@ -29,6 +29,9 @@ class FeatureWidget<T, C> extends StatelessWidget {
 
   /// The evaluator with type-safe context.
   final FeatureEvaluator<T, C> evaluator;
+
+  /// State manager (provides context).
+  final FeatureFlagStateManager<C> stateManager;
 
   /// How to combine multiple features. Defaults to all.
   final FeatureRequirement<T, C>? requirement;
@@ -45,21 +48,27 @@ class FeatureWidget<T, C> extends StatelessWidget {
   /// Static overrides for specific features (higher priority than definitions).
   final Map<T, bool>? overrides;
 
+  /// Override context (optional). If not provided, reads from state manager.
+  final C? overrideContext;
+
   const FeatureWidget({
-    Key? key,
+    super.key,
     required this.features,
     required this.evaluator,
-    this.requirement,
+    required this.stateManager,
     required this.child,
     this.fallback,
+    this.requirement,
     this.negate = false,
     this.overrides,
-  }) : super(key: key);
+    this.overrideContext,
+  });
 
   @override
   Widget build(BuildContext context) {
     final shouldShow = evaluator.isEnabled(
       features,
+      context: overrideContext ?? stateManager.getContext(),
       requirement: requirement,
       negate: negate,
       overrides: overrides,
@@ -75,12 +84,12 @@ class FeatureWidget<T, C> extends StatelessWidget {
 /// Builder variant: widget tree always built, behavior depends on features.
 /// T = feature type, C = context type
 /// Always takes a list of features (even for single feature).
+/// Reads context from state manager (or override with context parameter).
 ///
 /// Example:
 /// ```dart
-/// FeatureWidgetBuilder<MyFeatures, AppContext>(
+/// kit.createWidgetBuilder(
 ///   features: [MyFeatures.isPremium],
-///   evaluator: evaluator,
 ///   builder: (context, enabled) => Text(
 ///     enabled ? 'Premium Price' : 'Standard Price',
 ///     style: TextStyle(color: enabled ? Colors.green : Colors.grey),
@@ -94,6 +103,9 @@ class FeatureWidgetBuilder<T, C> extends StatelessWidget {
   /// The evaluator with type-safe context.
   final FeatureEvaluator<T, C> evaluator;
 
+  /// State manager (provides context).
+  final FeatureFlagStateManager<C> stateManager;
+
   /// How to combine multiple features. Defaults to all.
   final FeatureRequirement<T, C>? requirement;
 
@@ -106,20 +118,26 @@ class FeatureWidgetBuilder<T, C> extends StatelessWidget {
   /// Static overrides for specific features (higher priority than definitions).
   final Map<T, bool>? overrides;
 
+  /// Override context (optional). If not provided, reads from state manager.
+  final C? overrideContext;
+
   const FeatureWidgetBuilder({
-    Key? key,
+    super.key,
     required this.features,
     required this.evaluator,
-    this.requirement,
+    required this.stateManager,
     required this.builder,
+    this.requirement,
     this.negate = false,
     this.overrides,
-  }) : super(key: key);
+    this.overrideContext,
+  });
 
   @override
   Widget build(BuildContext context) {
     final enabled = evaluator.isEnabled(
       features,
+      context: overrideContext ?? stateManager.getContext(),
       requirement: requirement,
       negate: negate,
       overrides: overrides,
