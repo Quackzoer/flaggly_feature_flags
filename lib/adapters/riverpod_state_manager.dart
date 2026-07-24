@@ -1,9 +1,25 @@
 import 'package:flutter/widgets.dart';
-
-// Import riverpod types dynamically to avoid hard dependency
-// Users must add flutter_riverpod to pubspec.yaml to use this adapter
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state_manager.dart';
+
+/// Notifier for managing context state in Riverpod.
+class ContextNotifier<C> extends Notifier<C> {
+  late C _initialContext;
+
+  void setInitialContext(C context) {
+    _initialContext = context;
+  }
+
+  @override
+  C build() {
+    return _initialContext;
+  }
+
+  void updateContext(C newContext) {
+    state = newContext;
+  }
+}
 
 /// Riverpod-based state manager for feature flags.
 /// Use this if you prefer Riverpod for state management instead of InheritedWidget.
@@ -18,10 +34,12 @@ import '../state_manager.dart';
 /// import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// import 'package:flaggly_feature_flags/adapters/riverpod_state_manager.dart';
 ///
+/// final contextManager = createRiverpodContextManager<AppContext>(initialContext);
+///
 /// final kit = FeatureFlagKit<MyFeatures, AppContext>(
 ///   definitions: {...},
 ///   initialContext: initialContext,
-///   stateManager: createRiverpodStateManager<AppContext>(initialContext),
+///   stateManager: contextManager,
 /// );
 ///
 /// void main() {
@@ -36,7 +54,10 @@ import '../state_manager.dart';
 /// class MyWidget extends ConsumerWidget {
 ///   @override
 ///   Widget build(BuildContext context, WidgetRef ref) {
-///     // Widgets created by kit read context automatically
+///     // Watch context changes
+///     final currentContext = ref.watch(contextManager.contextProvider);
+///
+///     // Widgets created by kit read context automatically from state manager
 ///     return kit.createWidget(
 ///       features: [MyFeatures.isPremium],
 ///       child: Text('Premium only'),
@@ -44,21 +65,44 @@ import '../state_manager.dart';
 ///   }
 /// }
 ///
-/// // To update context:
-/// // Access the provider and update it from a Riverpod consumer
-/// // final manager = RiverpodStateManager<AppContext>(initialContext);
-/// // ref.read(manager.contextProvider.notifier).state = newContext;
+/// // To update context from anywhere:
+/// class SettingsWidget extends ConsumerWidget {
+///   @override
+///   Widget build(BuildContext context, WidgetRef ref) {
+///     return ElevatedButton(
+///       onPressed: () {
+///         final newContext = currentContext.copyWith(isDarkMode: true);
+///         ref.read(contextManager.contextProvider.notifier).updateContext(newContext);
+///       },
+///       child: Text('Toggle Dark Mode'),
+///     );
+///   }
+/// }
 /// ```
 class RiverpodStateManager<C> implements FeatureFlagStateManager<C> {
+  late C _currentContext;
   final C initialContext;
-  final dynamic contextProvider;
-  final dynamic contextNotifier;
 
-  RiverpodStateManager({
-    required this.initialContext,
-    required this.contextProvider,
-    required this.contextNotifier,
-  });
+  /// Riverpod provider for accessing and updating context.
+  /// Use this in consumer widgets:
+  /// ```dart
+  /// ref.watch(manager.contextProvider)  // read
+  /// ref.read(manager.contextProvider.notifier).updateContext(newContext)  // update
+  /// ```
+  late final NotifierProvider<ContextNotifier<C>, C> contextProvider;
+
+  late final ContextNotifier<C> _notifier;
+
+  RiverpodStateManager(this.initialContext) {
+    _currentContext = initialContext;
+    contextProvider = NotifierProvider<ContextNotifier<C>, C>(
+      () {
+        _notifier = ContextNotifier();
+        _notifier.setInitialContext(initialContext);
+        return _notifier;
+      },
+    );
+  }
 
   @override
   Widget wrap(Widget child) {
@@ -69,42 +113,32 @@ class RiverpodStateManager<C> implements FeatureFlagStateManager<C> {
 
   @override
   void updateContext(C newContext) {
-    throw UnsupportedError(
-      'RiverpodStateManager requires access to WidgetRef to update context. '
-      'Inside a ConsumerWidget, use: '
-      'ref.read(manager.contextProvider.notifier).state = newContext',
-    );
+    // This can be called from anywhere if you have access to the manager.
+    // Typically called via ref.read(manager.contextProvider.notifier).updateContext()
+    _currentContext = newContext;
+    _notifier.updateContext(newContext);
   }
 
   @override
   C getContext() {
-    throw UnsupportedError(
-      'RiverpodStateManager requires access to WidgetRef to read context. '
-      'Inside a ConsumerWidget, use: '
-      'ref.watch(manager.contextProvider)',
-    );
+    // This returns the current context tracked locally.
+    // Can be called outside of widgets if you have access to the manager.
+    return _currentContext;
   }
 }
 
 /// Factory function to create a RiverpodStateManager.
-/// This helps with type inference when creating the manager.
 ///
 /// Usage:
 /// ```dart
-/// final manager = createRiverpodStateManager<AppContext>(initialContext);
-/// ```
+/// final manager = createRiverpodContextManager<AppContext>(initialContext);
 ///
-/// Note: This is a simple factory. For actual usage with Riverpod,
-/// consider creating the StateNotifierProvider in your own code
-/// and passing context through ref.watch() in consumer widgets.
-RiverpodStateManager<C> createRiverpodStateManager<C>(C initialContext) {
-  // This is a template - actual implementation requires flutter_riverpod
-  // and should be created like:
-  // final contextProvider = StateNotifierProvider<ContextNotifier<C>, C>(
-  //   (ref) => ContextNotifier<C>(initialContext),
-  // );
-  throw UnimplementedError(
-    'To use RiverpodStateManager, add flutter_riverpod to pubspec.yaml '
-    'and create the provider in your code. See documentation above.',
-  );
+/// final kit = FeatureFlagKit<MyFeatures, AppContext>(
+///   definitions: {...},
+///   initialContext: initialContext,
+///   stateManager: manager,
+/// );
+/// ```
+RiverpodStateManager<C> createRiverpodContextManager<C>(C initialContext) {
+  return RiverpodStateManager(initialContext);
 }
