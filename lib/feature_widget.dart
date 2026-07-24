@@ -67,9 +67,12 @@ class FeatureWidget<T, C> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Use getContextWithDependency to properly depend on InheritedWidget changes
+    final ctx = overrideContext ?? stateManager.getContextWithDependency(context);
+
     final shouldShow = evaluator.isEnabled(
       features,
-      context: overrideContext ?? stateManager.getContext(),
+      context: ctx,
       requirement: requirement,
       negate: negate,
       overrides: overrides,
@@ -137,9 +140,10 @@ class FeatureWidgetBuilder<T, C> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Use getContextWithDependency to properly depend on InheritedWidget changes
     final enabled = evaluator.isEnabled(
       features,
-      context: overrideContext ?? stateManager.getContext(),
+      context: overrideContext ?? stateManager.getContextWithDependency(context),
       requirement: requirement,
       negate: negate,
       overrides: overrides,
