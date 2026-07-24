@@ -263,6 +263,8 @@ kit.isEnabled([...], requirement: kit.requirement.custom((results, ctx) {
 
 ## Conditional Widgets
 
+### Direct Usage
+
 ```dart
 // Show/hide with fallback
 kit.createWidget(
@@ -291,6 +293,44 @@ kit.createWidget(
   child: const Text('Admin Premium Users Only'),
 );
 ```
+
+### Convenient Shortcuts (Recommended)
+
+Create shortcuts to the most-used widget methods at the top level:
+
+```dart
+// Define once at the top of your file
+final FeatureFlagWidget = appKit.createWidget;
+final FeatureFlagWidgetBuilder = appKit.createWidgetBuilder;
+
+// Now use them directly in build methods - much shorter!
+class MyWidget extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        FeatureFlagWidget(
+          features: [MyFeatures.isPremium],
+          child: const Text('Premium Only'),
+        ),
+        
+        FeatureFlagWidgetBuilder(
+          features: [MyFeatures.isDarkMode],
+          builder: (context, enabled) => Text(
+            enabled ? 'Dark Theme' : 'Light Theme',
+          ),
+        ),
+      ],
+    );
+  }
+}
+```
+
+**Benefits:**
+- ✨ Shorter, more readable code
+- ✨ Less typing in build methods
+- ✨ Variable names are more discoverable
+- ✨ Works with IDE autocomplete
 
 ## Overrides
 

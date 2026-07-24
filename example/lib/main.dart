@@ -60,6 +60,11 @@ class AppContext extends DefaultFeatureFlagContext {
 
 late FeatureFlagKit<AppFeatures, AppContext> appKit;
 
+// Convenient shortcuts for widget creation (optional but recommended)
+// Uncomment these at the top of your app to use shorter names in build methods:
+// final featureFlagWidget = appKit.createWidget;
+// final featureFlagWidgetBuilder = appKit.createWidgetBuilder;
+
 void main() {
   // Create initial context
   final appVersion = DateTime.now().second % 2 == 0 ? 1.5 : 2.5;
