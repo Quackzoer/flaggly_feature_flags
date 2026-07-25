@@ -41,7 +41,7 @@ abstract interface class FeatureFlagStateManager<C> {
 ///
 /// Example:
 /// ```dart
-/// final kit = FeatureFlagKit<MyFeatures, AppContext>(
+/// final kit = Flaggly<MyFeatures, AppContext>(
 ///   definitions: {...},
 ///   initialContext: appContext,
 ///   // stateManager: InheritedWidgetStateManager(appContext),  // optional
