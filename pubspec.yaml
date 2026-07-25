@@ -1,5 +1,5 @@
 name: flaggly_feature_flags
-description: "A new Flutter package project."
+description: "Flutter package for conditional logic based on predefined context and feature flags."
 version: 1.0.0
 homepage:
 
