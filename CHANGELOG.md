@@ -1,4 +1,4 @@
-## 0.0.1
+## 1.0.0
 
 * Added Feature Flags Widgets for conditional rendering (both regular and builder)
 * Added Feature Flag Kit as package single entry point
