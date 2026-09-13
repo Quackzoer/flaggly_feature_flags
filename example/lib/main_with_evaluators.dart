@@ -81,7 +81,7 @@ class FeatureEvaluatorFactory {
 // Kit Setup
 // ============================================================================
 
-late FeatureFlagKit<AppFeatures, AppContext> appKit;
+late Flaggly<AppFeatures, AppContext> appKit;
 
 void main() {
   // Create initial context
@@ -93,7 +93,7 @@ void main() {
   );
 
   // Create kit with extracted evaluators
-  appKit = FeatureFlagKit<AppFeatures, AppContext>(
+  appKit = Flaggly<AppFeatures, AppContext>(
     evaluate: (feature, ctx, param) {
       final evaluator = FeatureEvaluatorFactory.get(feature);
       return evaluator(ctx, param);

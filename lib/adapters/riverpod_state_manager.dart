@@ -36,7 +36,7 @@ class ContextNotifier<C> extends Notifier<C> {
 ///
 /// final contextManager = createRiverpodContextManager<AppContext>(initialContext);
 ///
-/// final kit = FeatureFlagKit<MyFeatures, AppContext>(
+/// final kit = Flaggly<MyFeatures, AppContext>(
 ///   definitions: {...},
 ///   initialContext: initialContext,
 ///   stateManager: contextManager,
@@ -140,7 +140,7 @@ class RiverpodStateManager<C> implements FeatureFlagStateManager<C> {
 /// ```dart
 /// final manager = createRiverpodContextManager<AppContext>(initialContext);
 ///
-/// final kit = FeatureFlagKit<MyFeatures, AppContext>(
+/// final kit = Flaggly<MyFeatures, AppContext>(
 ///   definitions: {...},
 ///   initialContext: initialContext,
 ///   stateManager: manager,

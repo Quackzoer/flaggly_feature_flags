@@ -271,11 +271,11 @@ void main() {
     });
   });
 
-  group('FeatureFlagKit', () {
-    late FeatureFlagKit<String, Map<String, dynamic>> kit;
+  group('Flaggly', () {
+    late Flaggly<String, Map<String, dynamic>> kit;
 
     setUp(() {
-      kit = FeatureFlagKit<String, Map<String, dynamic>>(
+      kit = Flaggly<String, Map<String, dynamic>>(
         evaluate: (feature, ctx, param) {
           switch (feature) {
             case 'premium':
@@ -472,7 +472,7 @@ void main() {
 
   group('Integration tests', () {
     test('complete feature flag flow with map context', () {
-      final kit = FeatureFlagKit<String, Map<String, bool>>(
+      final kit = Flaggly<String, Map<String, bool>>(
         evaluate: (feature, user, param) {
           switch (feature) {
             case 'premium':
@@ -556,7 +556,7 @@ void main() {
     });
 
     test('parameterized feature evaluation', () {
-      final kit = FeatureFlagKit<TestFeatures, Map<String, dynamic>>(
+      final kit = Flaggly<TestFeatures, Map<String, dynamic>>(
         evaluate: (feature, ctx, param) {
           switch (feature) {
             case TestFeatures.minVersion:

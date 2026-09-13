@@ -58,7 +58,7 @@ class AppContext extends DefaultFeatureFlagContext {
       'AppContext(version: $simVersion, counter: $counter, timerExpired: $timerExpired, isAndroid: $isAndroid, isIOS: $isIOS)';
 }
 
-late FeatureFlagKit<AppFeatures, AppContext> appKit;
+late Flaggly<AppFeatures, AppContext> appKit;
 
 // Convenient shortcuts for widget creation (optional but recommended)
 // Uncomment these at the top of your app to use shorter names in build methods:
@@ -75,7 +75,7 @@ void main() {
   );
 
   // Create kit
-  appKit = FeatureFlagKit<AppFeatures, AppContext>(
+  appKit = Flaggly<AppFeatures, AppContext>(
     evaluate: (feature, ctx, param) {
       return switch (feature) {
         AppFeatures.androidOnly => ctx.isAndroid,
@@ -273,44 +273,46 @@ class _HomePageState extends State<HomePage> {
 }
 
 /// Displays current context values
-class _ContextCard extends StatefulWidget {
-  @override
-  State<_ContextCard> createState() => _ContextCardState();
-}
-
-class _ContextCardState extends State<_ContextCard> {
-  late AppContext ctx;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    ctx = appKit.getContext();
-  }
-
+class _ContextCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Current Context',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            _ContextRow(label: 'Platform', value: ctx.isAndroid ? 'Android' : 'iOS'),
-            _ContextRow(label: 'App Version', value: '${ctx.simVersion}'),
-            _ContextRow(label: 'Counter', value: '${ctx.counter}'),
-            _ContextRow(
-              label: 'Timer Expired',
-              value: ctx.timerExpired ? '✓ Yes' : '✗ No',
-            ),
-          ],
+    try {
+      final ctx = appKit.getContext();
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Current Context',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              _ContextRow(label: 'Platform', value: ctx.isAndroid ? 'Android' : 'iOS'),
+              _ContextRow(label: 'App Version', value: '${ctx.simVersion}'),
+              _ContextRow(label: 'Counter', value: '${ctx.counter}'),
+              _ContextRow(
+                label: 'Timer Expired',
+                value: ctx.timerExpired ? '✓ Yes' : '✗ No',
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              const Text('Error in ContextCard:'),
+              Text(e.toString()),
+            ],
+          ),
+        ),
+      );
+    }
   }
 }
 
@@ -467,65 +469,67 @@ class _CounterSection extends StatelessWidget {
 }
 
 /// Shows all feature states
-class _FeatureSummary extends StatefulWidget {
-  @override
-  State<_FeatureSummary> createState() => _FeatureSummaryState();
-}
-
-class _FeatureSummaryState extends State<_FeatureSummary> {
-  late Map<AppFeatures, bool> results;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final ctx = appKit.getContext();
-    results = appKit.evaluateAll(context: ctx);
-  }
-
+class _FeatureSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Feature Summary',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            for (final feature in AppFeatures.values)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(feature.name),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: (results[feature] ?? false) ? Colors.green : Colors.red,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        (results[feature] ?? false) ? '✓ Enabled' : '✗ Disabled',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+    try {
+      final results = appKit.evaluateAll();
+
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Feature Summary',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              for (final feature in AppFeatures.values)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(feature.name),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (results[feature] ?? false) ? Colors.green : Colors.red,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          (results[feature] ?? false) ? '✓ Enabled' : '✗ Disabled',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              const Text('Error in FeatureSummary:'),
+              Text(e.toString()),
+            ],
+          ),
+        ),
+      );
+    }
   }
 }

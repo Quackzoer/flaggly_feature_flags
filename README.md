@@ -74,7 +74,7 @@ class User {
 
 **Simple approach:**
 ```dart
-final kit = FeatureFlagKit<MyFeatures, AppContext>(
+final kit = Flaggly<MyFeatures, AppContext>(
   evaluate: (feature, ctx, param) {
     return switch (feature) {
       MyFeatures.isPremium => ctx.user.isPremium,
@@ -98,7 +98,7 @@ bool _evaluateVersionFeature(AppContext ctx, dynamic param) =>
   ctx.appVersion >= (param as int? ?? 0);
 
 // Use them in the kit
-final kit = FeatureFlagKit<MyFeatures, AppContext>(
+final kit = Flaggly<MyFeatures, AppContext>(
   evaluate: (feature, ctx, param) {
     return switch (feature) {
       MyFeatures.isAdmin => _evaluateAdminFeature(ctx, param),
@@ -195,7 +195,7 @@ kit.updateContext(newContext);
 No additional dependencies:
 
 ```dart
-final kit = FeatureFlagKit<MyFeatures, AppContext>(
+final kit = Flaggly<MyFeatures, AppContext>(
   evaluate: (feature, ctx, param) => ...,
   initialContext: appContext,
   features: MyFeatures.values,
@@ -209,7 +209,7 @@ runApp(kit.stateManager.wrap(MyApp()));
 ```dart
 import 'package:flaggly_feature_flags/adapters/riverpod_state_manager.dart';
 
-final kit = FeatureFlagKit<MyFeatures, AppContext>(
+final kit = Flaggly<MyFeatures, AppContext>(
   evaluate: (feature, ctx, param) => ...,
   initialContext: initialContext,
   stateManager: RiverpodStateManager(initialContext),
@@ -396,7 +396,7 @@ class AppContext extends DefaultFeatureFlagContext {
 
 ## API Reference
 
-**FeatureFlagKit<T, C>**
+**Flaggly<T, C>**
 - `bool isEnabled(List<dynamic> features, {C? context, ...})`
 - `EvaluationResult<T> evaluate(List<dynamic> features, {C? context, ...})`
 - `Map<T, bool> evaluateAll({C? context})`

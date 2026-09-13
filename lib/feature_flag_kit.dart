@@ -21,7 +21,7 @@ import 'state_manager.dart';
 /// }
 ///
 /// // Create kit once
-/// final kit = FeatureFlagKit<MyFeatures, AppContext>(
+/// final kit = Flaggly<MyFeatures, AppContext>(
 ///   evaluate: (feature, ctx, param) {
 ///     return switch (feature) {
 ///       MyFeatures.isPremium => ctx.user.isPremium,
@@ -55,7 +55,7 @@ import 'state_manager.dart';
 ///   requirement: kit.requirement.all,
 /// );
 /// ```
-class FeatureFlagKit<T, C> {
+class Flaggly<T, C> {
   /// The evaluator with pre-applied types.
   late final FeatureEvaluator<T, C> evaluator;
 
@@ -69,7 +69,7 @@ class FeatureFlagKit<T, C> {
   /// [evaluate] is called for each feature evaluation, receives feature, context, and optional parameter.
   /// [stateManager] defaults to [InheritedWidgetStateManager] if not provided.
   /// [features] is required if you plan to use evaluateAll() or evaluateAllDetailed().
-  FeatureFlagKit({
+  Flaggly({
     required bool Function(T feature, C context, dynamic param) evaluate,
     required C initialContext,
     FeatureFlagStateManager<C>? stateManager,
@@ -226,7 +226,7 @@ class FeatureFlagKit<T, C> {
   }
 }
 
-/// Pre-typed requirement factories for use with FeatureFlagKit.
+/// Pre-typed requirement factories for use with Flaggly.
 /// Eliminates need to type generics: kit.requirement.all instead of FeatureRequirement.all().
 class FeatureRequirementFactory<T, C> {
   /// All features must be true.
